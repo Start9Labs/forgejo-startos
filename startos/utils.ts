@@ -58,7 +58,7 @@ export function credentialResult(
 }
 
 export const mount = sdk.Mounts.of().mountVolume({
-  volumeId: 'main',
+  volume: sdk.volumes.main,
   subpath: null,
   mountpoint: '/data',
   readonly: false,

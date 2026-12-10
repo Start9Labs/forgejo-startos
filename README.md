@@ -219,7 +219,7 @@ It probes Forgejo's own health endpoint through the service bridge using `curl -
 
 ## Backups and Restore
 
-The `main` volume is copied without a dump step. The search indexes (`gitea/indexers/`) and log files (`gitea/log/`) are left out of backups and restores; copies made by earlier backups stay on a reused backup target. Forgejo rebuilds a missing issue index from the database on start.
+The `main` volume is copied without a dump step. Backups and restores exclude the search indexes (`gitea/indexers/`) and log files (`gitea/log/`). A backup removes any prior copies of those directories from the target it updates, not from the live volume. Forgejo rebuilds a missing issue index from the database on start.
 
 - **Included:** every repository and its LFS objects, the database with accounts and settings, and `store.json` with the secret key, root URL, SMTP settings, Configure settings, and signing settings. The signing keyring travels with the volume, so a restored server signs with the same key.
 - **Restore:** complete. Because the secret key travels with the backup, stored credentials and tokens keep working, and no admin task is raised since the account already exists. If the restored server does not publish the address the backup recorded, Forgejo uses the preferred available address and the Set Primary URL task is raised — check it before handing out clone URLs.
