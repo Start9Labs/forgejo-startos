@@ -4,7 +4,7 @@ import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
 import { primaryUrl } from './primaryUrl'
 import { sdk } from './sdk'
-import { httpInterfaceId, mainHostId, mount, sshInterfaceId } from './utils'
+import { mainHostId, mount, sshInterfaceId, uiPort } from './utils'
 
 export const main = sdk.setupMain(async ({ effects }) => {
   /**
@@ -69,31 +69,21 @@ export const main = sdk.setupMain(async ({ effects }) => {
   }
   const sshDomain = new URL(FORGEJO__server__ROOT_URL).hostname
 
-  // Forgejo's `main` host carries both interfaces, so one subscription resolves
-  // everything we need off it: the ssh external port (for SSH_PORT) and our own
-  // http bridge URL for the in-box health check. The bridge URL replaces the
-  // retired `forgejo.startos` DNS name so the check no longer rides the Tor/DNS
-  // layer; returning just these two values keeps `main` from re-running on
-  // unrelated host churn.
-  const { sshPort, healthUrl } = await sdk.host
+  const sshPort = await sdk.host
     .getOwn(effects, mainHostId, (host) => {
-      if (!host) return { sshPort: null, healthUrl: undefined }
-      const ifaces = Object.values(host.bindings).flatMap((b) =>
-        Object.values(b.interfaces),
-      )
-      const http = ifaces.find((i) => i.id === httpInterfaceId)
-      const ssh = ifaces.find((i) => i.id === sshInterfaceId)
-      return {
-        sshPort: ssh
-          ? (ssh.addressInfo.filter({ exclude: { kind: 'plugin' } })
-              .hostnames?.[0]?.port ?? null)
-          : null,
-        healthUrl: http
-          ? http.addressInfo
-              .filter({ kind: 'bridge', predicate: (h) => !h.ssl })
-              .format('urlstring')[0]
-          : undefined,
-      }
+      const ssh = Object.values(host?.bindings ?? {})
+        .flatMap((b) => Object.values(b.interfaces))
+        .find((i) => i.id === sshInterfaceId)
+      const addresses = ssh?.addressInfo.filter({ exclude: { kind: 'plugin' } })
+      return addresses?.hostnames[0]?.port ?? null
+    })
+    .const()
+
+  const healthAddress = await sdk.host
+    .getBridgeAddress(effects, {
+      hostId: mainHostId,
+      internalPort: uiPort,
+      ssl: false,
     })
     .const()
 
@@ -154,7 +144,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           const starting = i18n(
             'Forgejo is still starting. If this persists, please check the logs.',
           )
-          if (!healthUrl)
+          if (!healthAddress)
             return { result: 'starting' as const, message: starting }
           const { exitCode } = await subcontainer.exec([
             'curl',
@@ -162,7 +152,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             '--silent',
             '--max-time',
             '5',
-            `${healthUrl}/api/healthz`,
+            `http://${healthAddress}/api/healthz`,
           ])
           return exitCode === 0
             ? { result: 'success' as const, message: i18n('Forgejo is ready') }
