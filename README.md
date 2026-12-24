@@ -219,10 +219,12 @@ It probes Forgejo's own health endpoint through the service bridge using `curl -
 
 ## Backups and Restore
 
-The `main` volume is copied without a dump step. Backups and restores exclude the search indexes (`gitea/indexers/`) and log files (`gitea/log/`). A backup removes any prior copies of those directories from the target it updates, not from the live volume. Forgejo rebuilds a missing issue index from the database on start.
+The `main` volume is copied without a dump step. Backups and restores exclude the search indexes (`gitea/indexers/`) and log files (`gitea/log/`). A backup removes any prior copies of those directories from the target it updates, not from the live volume.
+
+Forgejo starts rebuilding the issue index from the database when a restored service starts. A restart does not resume an interrupted rebuild. If Forgejo stops before the rebuild finishes, run **Rebuild issue indexer** from the Forgejo admin cron tasks after restarting.
 
 - **Included:** every repository and its LFS objects, the database with accounts and settings, and `store.json` with the secret key, root URL, SMTP settings, Configure settings, and signing settings. The signing keyring travels with the volume, so a restored server signs with the same key.
-- **Restore:** complete. Because the secret key travels with the backup, stored credentials and tokens keep working, and no admin task is raised since the account already exists. If the restored server does not publish the address the backup recorded, Forgejo uses the preferred available address and the Set Primary URL task is raised — check it before handing out clone URLs.
+- **After restore:** Stored credentials and tokens keep working because the secret key travels with the backup. The Create Admin User task does not appear if an administrator already exists. If the restored server does not publish the address the backup recorded, Forgejo uses the preferred available address and the Set Primary URL task is raised — check it before handing out clone URLs.
 
 ## Limitations and Differences
 
